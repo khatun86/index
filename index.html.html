@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Boba Whispers | Mood & Mystery</title>
+    <style>
+        :root { --pink: #ff99c8; --dark-pink: #fca3cc; --text: #444; --glass: rgba(255, 255, 255, 0.8); --red: #ff7675; }
+        
+        body { 
+            background: linear-gradient(180deg, #fdf6fb 0%, #fff0f5 100%); 
+            font-family: 'Arial Rounded MT Bold', sans-serif; 
+            margin: 0; display: flex; flex-direction: column; align-items: center; padding: 20px;
+            min-height: 100vh;
+        }
+
+        #app-header { text-align: center; margin-bottom: 20px; }
+        #app-header h1 { color: var(--pink); margin: 0; font-size: 35px; letter-spacing: -1px; }
+        
+        .hook-text { 
+            background: var(--glass); padding: 10px 20px; border-radius: 15px; 
+            color: #888; font-size: 13px; font-style: italic; margin-top: 10px;
+            border: 1px solid #ffe4f0; max-width: 400px; line-height: 1.4;
+        }
+
+        #post-creator { 
+            background: white; width: 100%; max-width: 500px; padding: 25px; 
+            border-radius: 30px; box-shadow: 0 15px 35px rgba(255, 153, 200, 0.15);
+            margin-bottom: 25px; border: 2px solid #fff; box-sizing: border-box;
+        }
+
+        textarea { width: 100%; height: 90px; border: none; outline: none; font-family: inherit; font-size: 16px; resize: none; background: transparent; }
+
+        /* Color Selection UI from your Screenshot */
+        .creator-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 15px; }
+        
+        .mood-selector { display: flex; gap: 10px; }
+        .mood-dot { 
+            width: 24px; height: 24px; border-radius: 50%; cursor: pointer; 
+            border: 2px solid transparent; transition: 0.2s;
+        }
+        .mood-dot.active { border-color: #777; transform: scale(1.1); }
+
+        button#post-btn { 
+            background: var(--pink); color: white; border: none; padding: 12px 28px; 
+            border-radius: 20px; font-weight: bold; cursor: pointer; 
+            box-shadow: 0 5px 15px rgba(255, 153, 200, 0.4);
+        }
+
+        #feed { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 20px; }
+
+        .whisper-card { 
+            padding: 22px; border-radius: 25px; position: relative;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.02); border: 1px solid rgba(255,255,255,0.5);
+            animation: slideIn 0.5s ease-out;
+        }
+
+        .blurred-text { filter: blur(6px); cursor: pointer; transition: 0.5s; }
+        .revealed { filter: blur(0); }
+
+        .whisper-meta { 
+            display: flex; justify-content: space-between; align-items: center; 
+            font-size: 12px; margin-top: 15px; color: rgba(0,0,0,0.3);
+        }
+
+        .action-btns { display: flex; gap: 15px; align-items: center; }
+        .like-btn, .report-btn { cursor: pointer; border: none; background: none; display: flex; align-items: center; gap: 4px; font-family: inherit; }
+        .like-btn { color: var(--pink); font-size: 16px; }
+
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="app-header">
+        <h1>Boba Whispers</h1>
+        <div class="hook-text">"Every color tells a different part of your story."</div>
+    </div>
+
+    <div id="post-creator">
+        <textarea id="whisper-input" placeholder="What are you hiding from the world?"></textarea>
+        
+        <div style="margin: 15px 0;">
+            <select id="whisper-type" style="padding: 5px; border-radius: 8px; border: 1px solid #eee; font-family: inherit;">
+                <option value="permanent">✨ Forever</option>
+                <option value="vanishing">⌛ Vanishing (24h)</option>
+            </select>
+        </div>
+
+        <div class="creator-footer">
+            <div class="mood-selector" id="mood-list">
+                <div class="mood-dot active" style="background: #fff0f6;" data-color="#fff0f6"></div>
+                <div class="mood-dot" style="background: #f0f3ff;" data-color="#f0f3ff"></div>
+                <div class="mood-dot" style="background: #f0fff4;" data-color="#f0fff4"></div>
+                <div class="mood-dot" style="background: #fff9f0;" data-color="#fff9f0"></div>
+            </div>
+            <button id="post-btn" onclick="addWhisper()">Whisper It</button>
+        </div>
+    </div>
+
+    <div id="feed"></div>
+
+<script>
+    let selectedMoodColor = "#fff0f6";
+
+    // Handle mood selection
+    document.querySelectorAll('.mood-dot').forEach(dot => {
+        dot.onclick = () => {
+            document.querySelector('.mood-dot.active').classList.remove('active');
+            dot.classList.add('active');
+            selectedMoodColor = dot.dataset.color;
+        }
+    });
+
+    function addWhisper() {
+        const input = document.getElementById('whisper-input');
+        const type = document.getElementById('whisper-type').value;
+        if (input.value.trim() === "") return;
+
+        let whispers = JSON.parse(localStorage.getItem('boba_mood_whispers')) || [];
+        
+        whispers.unshift({
+            id: Date.now(),
+            text: input.value,
+            type: type,
+            color: selectedMoodColor,
+            likes: 0,
+            reports: 0,
+            expiry: type === 'vanishing' ? Date.now() + (24 * 60 * 60 * 1000) : null
+        });
+
+        localStorage.setItem('boba_mood_whispers', JSON.stringify(whispers));
+        input.value = "";
+        renderFeed();
+    }
+
+    function toggleLike(id) {
+        let whispers = JSON.parse(localStorage.getItem('boba_mood_whispers')) || [];
+        whispers.forEach(w => { if(w.id === id) w.likes++ });
+        localStorage.setItem('boba_mood_whispers', JSON.stringify(whispers));
+        renderFeed();
+    }
+
+    function reportWhisper(id) {
+        let whispers = JSON.parse(localStorage.getItem('boba_mood_whispers')) || [];
+        whispers.forEach(w => { if(w.id === id) w.reports++ });
+        const clean = whispers.filter(w => w.reports < 3);
+        localStorage.setItem('boba_mood_whispers', JSON.stringify(clean));
+        renderFeed();
+    }
+
+    function renderFeed() {
+        const feed = document.getElementById('feed');
+        let whispers = JSON.parse(localStorage.getItem('boba_mood_whispers')) || [];
+        const now = Date.now();
+
+        feed.innerHTML = "";
+        whispers.filter(w => !w.expiry || now < w.expiry).forEach(w => {
+            const div = document.createElement('div');
+            div.className = "whisper-card";
+            div.style.backgroundColor = w.color;
+            div.innerHTML = `
+                <div class="whisper-text ${w.type === 'vanishing' ? 'blurred-text' : ''}" onclick="this.classList.add('revealed')">
+                    ${w.text}
+                </div>
+                <div class="whisper-meta">
+                    <div class="action-btns">
+                        <button class="like-btn" onclick="toggleLike(${w.id})">🩷 ${w.likes}</button>
+                        <button class="report-btn" onclick="reportWhisper(${w.id})">🚩</button>
+                    </div>
+                    <span>${w.type === 'vanishing' ? 'Vanishing' : 'Saved'}</span>
+                </div>
+            `;
+            feed.appendChild(div);
+        });
+    }
+
+    renderFeed();
+</script>
+</body>
+</html>
